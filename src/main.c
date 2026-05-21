@@ -60,6 +60,107 @@ typedef struct {
 } BenchmarkResult;
 
 /*
+ * run_attention_stress_test
+ *
+ * Micro-benchmark to isolate the attention layer and measure raw throughput
+ * at high sequence lengths. Circumvents the matmul bottleneck.
+ */
+static void run_attention_stress_test(Transformer *transformer) {
+    Config *p = &transformer->config;
+    RunState *s = &transformer->state;
+    
+    int pos = p->max_seq_len - 10;
+    if (pos < 0) pos = 0;
+    int iterations = 1000;
+    int layer = 0;
+
+    printf("=== ATTENTION STRESS TEST ===\n");
+    printf("Simulating sequence length (pos) = %d\n", pos);
+    printf("Iterations per method = %d\n\n", iterations);
+
+    /* Initialize buffers with random values to prevent optimizations */
+    int dim = p->dim;
+    int kv_dim = (dim * p->n_kv_heads) / p->n_heads;
+    for (int i = 0; i < dim; i++) {
+        s->q[i] = (float)rand() / RAND_MAX;
+    }
+    
+    long loff = (long)layer * p->max_seq_len * kv_dim;
+    for (int t = 0; t <= pos; t++) {
+        for (int i = 0; i < kv_dim; i++) {
+            s->key_cache[loff + t * kv_dim + i] = (float)rand() / RAND_MAX;
+            s->value_cache[loff + t * kv_dim + i] = (float)rand() / RAND_MAX;
+        }
+    }
+
+    /* Arrays to store results */
+    double avg_times[10];
+    char method_names[10][64];
+    int num_methods = 0;
+
+#ifdef USE_CUDA
+    attention_cuda_init(p);
+#endif
+
+    /* 1. Serial */
+    printf("Running Serial...\n");
+    snprintf(method_names[num_methods], 64, "Serial");
+    double start = get_time_ms();
+    for (int i = 0; i < iterations; i++) {
+        attention_serial(s, p, layer, pos);
+    }
+    avg_times[num_methods] = (get_time_ms() - start) / iterations;
+    num_methods++;
+
+#ifdef USE_OPENMP
+    int thread_counts[] = {1, 2, 4, 8, 12};
+    int num_tcs = sizeof(thread_counts) / sizeof(thread_counts[0]);
+    for (int t = 0; t < num_tcs; t++) {
+        int tc = thread_counts[t];
+        printf("Running OpenMP (%dT)...\n", tc);
+        attention_openmp_set_threads(tc);
+        start = get_time_ms();
+        for (int i = 0; i < iterations; i++) {
+            attention_openmp(s, p, layer, pos);
+        }
+        snprintf(method_names[num_methods], 64, "OpenMP (%dT)", tc);
+        avg_times[num_methods] = (get_time_ms() - start) / iterations;
+        num_methods++;
+    }
+#endif
+
+#ifdef USE_CUDA
+    printf("Running CUDA...\n");
+    start = get_time_ms();
+    for (int i = 0; i < iterations; i++) {
+        attention_cuda(s, p, layer, pos);
+    }
+    snprintf(method_names[num_methods], 64, "CUDA");
+    avg_times[num_methods] = (get_time_ms() - start) / iterations;
+    num_methods++;
+#endif
+
+    /* Print Table */
+    printf("\n╔══════════════════════════════════════════════════════╗\n");
+    printf("║           ATTENTION STRESS TEST RESULTS              ║\n");
+    printf("╠════════════════╦════════════════╦════════════════════╣\n");
+    printf("║ Method         ║ Avg Time/Call  ║ Speedup            ║\n");
+    printf("╠════════════════╬════════════════╬════════════════════╣\n");
+
+    double baseline = avg_times[0];
+    for (int i = 0; i < num_methods; i++) {
+        double speedup = baseline / avg_times[i];
+        printf("║ %-14s ║ %9.3f ms   ║ %9.2fx         ║\n", 
+               method_names[i], avg_times[i], speedup);
+    }
+    printf("╚════════════════╩════════════════╩════════════════════╝\n\n");
+
+#ifdef USE_CUDA
+    attention_cuda_free();
+#endif
+}
+
+/*
  * run_inference - Generate tokens and measure performance
  *
  * Generates text from the prompt, optionally printing output,
@@ -197,7 +298,7 @@ static void print_usage(const char *prog) {
     printf("  -t <path>     Path to tokenizer.bin (default: models/tokenizer.bin)\n");
     printf("  -p <prompt>   Input prompt (default: \"Once upon a time\")\n");
     printf("  -n <int>      Number of tokens to generate (default: 32)\n");
-    printf("  -a <mode>     Attention mode: serial, openmp, cuda, benchmark\n");
+    printf("  -a <mode>     Attention mode: serial, openmp, cuda, benchmark, stress\n");
     printf("                (default: benchmark)\n");
     printf("  -T <float>    Temperature (default: 1.0, 0.0 = greedy)\n");
     printf("  -P <float>    Top-p sampling (default: 0.9)\n");
@@ -286,6 +387,13 @@ int main(int argc, char *argv[]) {
     printf("Tokenizer loaded (%d tokens).\n\n", tokenizer.vocab_size);
 
     /* Determine mode */
+    if (strcmp(mode_str, "stress") == 0) {
+        run_attention_stress_test(&transformer);
+        free_tokenizer(&tokenizer);
+        free_transformer(&transformer);
+        return 0;
+    }
+
     int is_benchmark = (strcmp(mode_str, "benchmark") == 0);
 
     if (is_benchmark) {

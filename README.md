@@ -118,10 +118,27 @@ make benchmark_cpu
 | `-t <path>` | Path to tokenizer.bin | `models/tokenizer.bin` |
 | `-p <text>` | Input prompt | `"Once upon a time"` |
 | `-n <int>` | Max tokens to generate | 32 |
-| `-a <mode>` | `serial`, `openmp`, `cuda`, `benchmark` | `benchmark` |
+| `-a <mode>` | `serial`, `openmp`, `cuda`, `benchmark`, `stress` | `benchmark` |
 | `-T <float>` | Temperature (0.0 = greedy) | 1.0 |
 | `-P <float>` | Top-p nucleus sampling | 0.9 |
 | `-s <int>` | Random seed (0 = time-based) | 0 |
+
+## Architecture Details
+
+- **Grouped Query Attention (GQA)**: TinyLlama uses 32 Q heads and 4 K/V heads. The attention implementations correctly broadcast the 4 K/V heads across the 32 Q heads (kv_mul = 8).
+- **Persistent GPU Memory**: CUDA implementation allocates all GPU memory once at startup.
+- **KV Cache Updates**: 
+KV cache is maintained persistently on GPU memory. Only the new K/V entries for the current position are transferred each step.
+
+## Attention Stress Test (`-a stress`)
+
+Because generating single tokens (autoregressive decoding) is heavily latency-bound and bottlenecked by matrix multiplications outside of attention, the standard benchmark may not show massive speedups for GPU/OpenMP on short sequences.
+
+To isolate and prove the raw computational power of the attention algorithms, run the **Attention Stress Test**:
+```bash
+./build/tinyllama_benchmark -a stress
+```
+This micro-benchmark simulates a large context window (`pos = 2038`), isolates the attention function, and loops it 1000 times to demonstrate the true scalability of OpenMP and CUDA memory bandwidth.
 
 ## Attention Implementations
 
