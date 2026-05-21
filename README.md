@@ -99,15 +99,15 @@ make benchmark_cpu
 ```bash
 # Run benchmark comparing all methods
 ./build/tinyllama_benchmark -m models/model.bin -t models/tokenizer.bin \
-    -p "Once upon a time" -n 32 -a benchmark
+    -p "Hello, how are you?" -n 32 -a benchmark
 
 # Run specific method
 ./build/tinyllama_serial -m models/model.bin -t models/tokenizer.bin \
-    -p "Hello, how are you?" -n 64 -a serial
+    -p "Hello, how are you?" -n 32 -a serial
 
 # Greedy decoding (temperature=0)
 ./build/tinyllama_openmp -m models/model.bin -t models/tokenizer.bin \
-    -p "The meaning of life is" -n 32 -a openmp -T 0.0
+    -p "Hello, how are you?" -n 32 -a openmp -T 0.0
 ```
 
 ### Command Line Options
@@ -144,16 +144,20 @@ KV cache is maintained persistently on GPU memory. Only the new K/V entries for 
 
 ## Expected Benchmark Output
 
-```
+```text
 ╔══════════════════════════════════════════════════════════╗
-║           BENCHMARK RESULTS COMPARISON                  ║
-╠══════════════╦══════════════╦════════════╦══════════════╣
-║ Method       ║ Total Time   ║ Tokens/sec ║ Speedup     ║
-╠══════════════╬══════════════╬════════════╬══════════════╣
-║ Serial       ║  45230.00 ms ║     2.83   ║     1.00x   ║
-║ OpenMP       ║  12670.00 ms ║    10.10   ║     3.57x   ║
-║ CUDA         ║   3410.00 ms ║    37.54   ║    13.26x   ║
-╚══════════════╩══════════════╩════════════╩══════════════╝
+║           BENCHMARK RESULTS COMPARISON                   ║
+╠════════════════╦══════════════╦════════════╦═════════════╣
+║ Method         ║ Total Time   ║ Tokens/sec ║ Speedup     ║
+╠════════════════╬══════════════╬════════════╬═════════════╣
+║ Serial         ║  45230.00 ms ║     2.83   ║     1.00x   ║
+║ OpenMP (1T)    ║  45500.00 ms ║     2.81   ║     0.99x   ║
+║ OpenMP (2T)    ║  23100.00 ms ║     5.54   ║     1.96x   ║
+║ OpenMP (4T)    ║  12670.00 ms ║    10.10   ║     3.57x   ║
+║ OpenMP (8T)    ║   7500.00 ms ║    17.06   ║     6.03x   ║
+║ OpenMP (12T)   ║   5800.00 ms ║    22.06   ║     7.80x   ║
+║ CUDA           ║   3410.00 ms ║    37.54   ║    13.26x   ║
+╚════════════════╩══════════════╩════════════╩═════════════╝
 ```
 
 *Actual numbers depend on your hardware.*
