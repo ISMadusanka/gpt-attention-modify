@@ -71,7 +71,9 @@ void matmul(float *xout, const float *x, const float *w, int n, int d) {
      * W is stored row-major, each row is n elements
      */
     int i;
+    #ifdef _OPENMP
     #pragma omp parallel for private(i)
+    #endif
     for (i = 0; i < d; i++) {
         float val = 0.0f;
         int j;

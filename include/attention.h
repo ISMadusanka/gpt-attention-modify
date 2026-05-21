@@ -35,6 +35,7 @@ typedef enum {
  */
 void attention_serial(RunState *s, const Config *p, int layer, int pos);
 
+#ifdef USE_OPENMP
 /*
  * attention_openmp - OpenMP parallelized multi-head attention
  *
@@ -42,7 +43,9 @@ void attention_serial(RunState *s, const Config *p, int layer, int pos);
  * using OpenMP pragmas. Each head's computation is independent.
  */
 void attention_openmp(RunState *s, const Config *p, int layer, int pos);
+#endif
 
+#ifdef USE_CUDA
 /*
  * attention_cuda - CUDA GPU-accelerated attention
  *
@@ -50,10 +53,13 @@ void attention_openmp(RunState *s, const Config *p, int layer, int pos);
  * Manages data transfer between host and device.
  */
 void attention_cuda(RunState *s, const Config *p, int layer, int pos);
+#endif
 
-/* CUDA initialization and cleanup (no-op for non-CUDA builds) */
+#ifdef USE_CUDA
+/* CUDA initialization and cleanup */
 void attention_cuda_init(const Config *p);
 void attention_cuda_free(void);
+#endif
 
 /* Function pointer type for attention method dispatch */
 typedef void (*attention_fn)(RunState *s, const Config *p, int layer, int pos);

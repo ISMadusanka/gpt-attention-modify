@@ -94,13 +94,6 @@ const char *decode(const Tokenizer *t, int prev_token, int token) {
 
 /* ---- Encode (BPE) ---- */
 
-/* Helper: compare strings for sorting */
-static int str_compare(const void *a, const void *b) {
-    const char *sa = *(const char **)a;
-    const char *sb = *(const char **)b;
-    return strcmp(sa, sb);
-}
-
 /* Lookup a token string in the vocabulary, return its index or -1 */
 static int str_lookup(const char *str, const Tokenizer *t) {
     /* Linear scan - could be optimized with binary search on sorted vocab */

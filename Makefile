@@ -39,7 +39,7 @@ serial: $(BUILD_DIR)
 # Target: openmp (CPU multi-threaded)
 # ============================================================================
 openmp: $(BUILD_DIR)
-	$(CC) $(CFLAGS) -fopenmp -o $(BUILD_DIR)/tinyllama_openmp \
+	$(CC) $(CFLAGS) -fopenmp -DUSE_OPENMP -o $(BUILD_DIR)/tinyllama_openmp \
 		$(COMMON_SRC) $(SERIAL_SRC) $(OPENMP_SRC) \
 		$(LDFLAGS)
 	@echo ""
@@ -61,7 +61,7 @@ cuda: $(BUILD_DIR)
 # Target: benchmark (all methods in one binary)
 # ============================================================================
 benchmark: $(BUILD_DIR)
-	$(NVCC) -O3 -I./include -DUSE_CUDA -Xcompiler "-fopenmp -Wall -O3" \
+	$(NVCC) -O3 -I./include -DUSE_CUDA -DUSE_OPENMP -Xcompiler "-fopenmp -Wall -O3" \
 		-o $(BUILD_DIR)/tinyllama_benchmark \
 		$(COMMON_SRC) $(SERIAL_SRC) $(OPENMP_SRC) $(CUDA_SRC) \
 		$(LDFLAGS) -lgomp
@@ -73,7 +73,7 @@ benchmark: $(BUILD_DIR)
 # Target: benchmark_cpu (serial + openmp only, no CUDA required)
 # ============================================================================
 benchmark_cpu: $(BUILD_DIR)
-	$(CC) $(CFLAGS) -fopenmp -o $(BUILD_DIR)/tinyllama_benchmark_cpu \
+	$(CC) $(CFLAGS) -fopenmp -DUSE_OPENMP -o $(BUILD_DIR)/tinyllama_benchmark_cpu \
 		$(COMMON_SRC) $(SERIAL_SRC) $(OPENMP_SRC) \
 		$(LDFLAGS)
 	@echo ""

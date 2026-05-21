@@ -23,6 +23,10 @@
 #include <string.h>
 #include <math.h>
 
+#ifdef _OPENMP
+#include <omp.h>
+#endif
+
 #include "model.h"
 #include "tokenizer.h"
 #include "transformer.h"
@@ -34,7 +38,9 @@
 attention_fn get_attention_fn(AttentionMode mode) {
     switch (mode) {
         case ATTENTION_SERIAL: return attention_serial;
+#ifdef USE_OPENMP
         case ATTENTION_OPENMP: return attention_openmp;
+#endif
 #ifdef USE_CUDA
         case ATTENTION_CUDA:   return attention_cuda;
 #endif
@@ -74,7 +80,7 @@ static BenchmarkResult run_inference(
     Config *config = &transformer->config;
 
     /* Encode the prompt */
-    int *prompt_tokens = (int *)malloc((strlen(prompt) + 3) * sizeof(int));
+    int *prompt_tokens = (int *)malloc((strlen(prompt) + 128) * sizeof(int));
     int num_prompt_tokens = 0;
     encode(tokenizer, prompt, 1, 0, prompt_tokens, &num_prompt_tokens);
 
@@ -101,7 +107,6 @@ static BenchmarkResult run_inference(
     int pos = 0;
     int next;
     double start_time = get_time_ms();
-    double attn_time_accum = 0.0;
     unsigned long long rng_state = rng_seed;
 
     if (print_output) {
@@ -293,7 +298,11 @@ int main(int argc, char *argv[]) {
 
         BenchmarkResult results[3];
         const char *method_names[] = {"Serial", "OpenMP", "CUDA"};
-        int num_methods = 2; /* serial + openmp */
+        int num_methods = 1; /* serial only by default */
+
+#ifdef USE_OPENMP
+        num_methods = 2; /* + openmp */
+#endif
 
 #ifdef USE_CUDA
         num_methods = 3;
@@ -308,6 +317,7 @@ int main(int argc, char *argv[]) {
         printf("Serial: %.2f ms (%.2f tok/s)\n\n",
                results[0].total_time_ms, results[0].tokens_per_sec);
 
+#ifdef USE_OPENMP
         /* Run OpenMP */
         printf("--- [2/%d] Running OpenMP Attention ---\n", num_methods);
 #ifdef _OPENMP
@@ -326,6 +336,7 @@ int main(int argc, char *argv[]) {
                                    ATTENTION_OPENMP, 1);
         printf("OpenMP: %.2f ms (%.2f tok/s)\n\n",
                results[1].total_time_ms, results[1].tokens_per_sec);
+#endif
 
 #ifdef USE_CUDA
         /* Run CUDA */
@@ -370,7 +381,14 @@ int main(int argc, char *argv[]) {
         if (strcmp(mode_str, "serial") == 0) {
             mode = ATTENTION_SERIAL;
         } else if (strcmp(mode_str, "openmp") == 0) {
+#ifdef USE_OPENMP
             mode = ATTENTION_OPENMP;
+#else
+            fprintf(stderr, "Error: OpenMP not compiled. Build with 'make openmp' or 'make benchmark'\n");
+            free_tokenizer(&tokenizer);
+            free_transformer(&transformer);
+            return 1;
+#endif
         } else if (strcmp(mode_str, "cuda") == 0) {
 #ifdef USE_CUDA
             mode = ATTENTION_CUDA;

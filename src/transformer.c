@@ -22,7 +22,6 @@ float *transformer_forward(Transformer *transformer, int token, int pos,
     int hidden_dim = p->hidden_dim;
     int head_dim = dim / p->n_heads;
     int kv_dim = (dim * p->n_kv_heads) / p->n_heads;
-    int kv_mul = p->n_heads / p->n_kv_heads; /* GQA multiplier */
     int l;
 
     /* 1. Token embedding lookup */

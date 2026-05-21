@@ -1,0 +1,2 @@
+# This directory stores model weights.
+# Run: python scripts/download_model.py && python scripts/export_model.py

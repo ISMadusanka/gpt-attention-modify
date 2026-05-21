@@ -65,7 +65,6 @@ void free_run_state(RunState *s) {
 /* ---- Map weight pointers into loaded data ---- */
 static void checkpoint_init_weights(TransformerWeights *w, const Config *p, float *ptr, int shared_weights) {
     int head_dim = p->dim / p->n_heads;
-    int kv_dim = (p->dim * p->n_kv_heads) / p->n_heads;
 
     w->token_embedding_table = ptr;
     ptr += p->vocab_size * p->dim;
