@@ -43,6 +43,7 @@ void attention_serial(RunState *s, const Config *p, int layer, int pos);
  * using OpenMP pragmas. Each head's computation is independent.
  */
 void attention_openmp(RunState *s, const Config *p, int layer, int pos);
+void attention_openmp_set_threads(int n);
 #endif
 
 #ifdef USE_CUDA

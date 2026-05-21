@@ -106,6 +106,7 @@ static BenchmarkResult run_inference(
     int token = prompt_tokens[0];
     int pos = 0;
     int next;
+    g_attention_time_ms = 0.0; /* Reset attention timer */
     double start_time = get_time_ms();
     unsigned long long rng_state = rng_seed;
 
@@ -177,6 +178,7 @@ static BenchmarkResult run_inference(
     if (tokens_generated < 0) tokens_generated = 0;
 
     result.total_time_ms = end_time - start_time;
+    result.attention_time_ms = g_attention_time_ms;
     result.tokens_generated = pos;
     result.tokens_per_sec = (pos > 1) ? (pos - 1) / (result.total_time_ms / 1000.0) : 0;
 
@@ -321,7 +323,7 @@ int main(int argc, char *argv[]) {
             int tc = thread_counts[t];
             printf("--- [%d] Running OpenMP Attention (%d threads) ---\n", num_methods + 1, tc);
 #ifdef _OPENMP
-            omp_set_num_threads(tc);
+            attention_openmp_set_threads(tc);
 #endif
             snprintf(method_names[num_methods], 64, "OpenMP (%dT)", tc);
             results[num_methods] = run_inference(&transformer, &tokenizer, prompt, steps,
@@ -346,22 +348,23 @@ int main(int argc, char *argv[]) {
 #endif
 
         /* Print comparison table */
-        printf("╔══════════════════════════════════════════════════════════╗\n");
-        printf("║           BENCHMARK RESULTS COMPARISON                   ║\n");
-        printf("╠════════════════╦══════════════╦════════════╦═════════════╣\n");
-        printf("║ Method         ║ Total Time   ║ Tokens/sec ║ Speedup     ║\n");
-        printf("╠════════════════╬══════════════╬════════════╬═════════════╣\n");
+        printf("╔═══════════════════════════════════════════════════════════════════════╗\n");
+        printf("║                  BENCHMARK RESULTS COMPARISON                         ║\n");
+        printf("╠════════════════╦══════════════╦══════════════╦════════════╦═══════════╣\n");
+        printf("║ Method         ║ Total Time   ║ Attn Time    ║ Tokens/sec ║ Speedup   ║\n");
+        printf("╠════════════════╬══════════════╬══════════════╬════════════╬═══════════╣\n");
 
         double baseline = results[0].total_time_ms;
         for (i = 0; i < num_methods; i++) {
             double speedup = baseline / results[i].total_time_ms;
-            printf("║ %-14s ║ %8.2f ms  ║ %8.2f   ║ %8.2fx    ║\n",
+            printf("║ %-14s ║ %8.2f ms  ║ %8.2f ms  ║ %8.2f   ║ %7.2fx  ║\n",
                    method_names[i],
                    results[i].total_time_ms,
+                   results[i].attention_time_ms,
                    results[i].tokens_per_sec,
                    speedup);
         }
-        printf("╚════════════════╩══════════════╩════════════╩═════════════╝\n\n");
+        printf("╚════════════════╩══════════════╩══════════════╩════════════╩═══════════╝\n\n");
 
         printf("Tokens generated per run: %d\n", results[0].tokens_generated);
 
@@ -414,6 +417,7 @@ int main(int argc, char *argv[]) {
         printf("Method:          %s\n", mode_str);
         printf("Tokens:          %d\n", result.tokens_generated);
         printf("Total time:      %.2f ms\n", result.total_time_ms);
+        printf("Attention time:  %.2f ms\n", result.attention_time_ms);
         printf("Throughput:      %.2f tokens/sec\n", result.tokens_per_sec);
 
 #ifdef USE_CUDA

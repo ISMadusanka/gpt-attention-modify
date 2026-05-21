@@ -12,6 +12,8 @@
 #include <string.h>
 #include <math.h>
 
+double g_attention_time_ms = 0.0;
+
 float *transformer_forward(Transformer *transformer, int token, int pos,
                            attention_fn attn_fn) {
     Config *p = &transformer->config;
@@ -73,7 +75,9 @@ float *transformer_forward(Transformer *transformer, int token, int pos,
         }
 
         /* ---- Multi-Head Attention (delegated to selected method) ---- */
+        double t0 = get_time_ms();
         attn_fn(s, p, l, pos);
+        g_attention_time_ms += (get_time_ms() - t0);
 
         /* Output projection: xb2 = Wo @ xb */
         matmul(s->xb2, s->xb, w->wo + l * dim * dim, dim, dim);

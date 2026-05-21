@@ -29,4 +29,7 @@
 float *transformer_forward(Transformer *transformer, int token, int pos,
                            attention_fn attn_fn);
 
+/* Global to track time spent specifically in the attention function */
+extern double g_attention_time_ms;
+
 #endif /* TRANSFORMER_H */

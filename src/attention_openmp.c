@@ -9,6 +9,10 @@
  *   - Outer loop over heads: #pragma omp parallel for
  *   - Each thread computes attention for one or more heads independently
  *   - No synchronization needed between heads
+ *
+ * IMPORTANT: Thread count is controlled via attention_openmp_set_threads()
+ * and the num_threads() clause, so it does NOT affect matmul or other
+ * OpenMP regions (which continue to use all available threads).
  */
 
 #include "attention.h"
@@ -20,6 +24,13 @@
 #include <omp.h>
 #endif
 
+/* Thread count for attention only. 0 = use all available. */
+static int g_omp_attention_threads = 0;
+
+void attention_openmp_set_threads(int n) {
+    g_omp_attention_threads = n;
+}
+
 void attention_openmp(RunState *s, const Config *p, int layer, int pos) {
     int dim = p->dim;
     int head_dim = dim / p->n_heads;
@@ -28,15 +39,18 @@ void attention_openmp(RunState *s, const Config *p, int layer, int pos) {
     long loff = (long)layer * p->max_seq_len * kv_dim;
     int h;
 
+    /* Determine thread count: use explicit setting or fall back to max */
+#ifdef _OPENMP
+    int nt = (g_omp_attention_threads > 0) ? g_omp_attention_threads : omp_get_max_threads();
+#else
+    int nt = 1;
+#endif
+
     /*
-     * Parallelize over attention heads.
-     * Each head has its own:
-     *   - query slice:  s->q + h * head_dim
-     *   - output slice: s->xb + h * head_dim
-     *   - att buffer:   s->att + h * max_seq_len
-     * So no data races occur.
+     * Parallelize over attention heads with EXPLICIT num_threads().
+     * This ensures only this loop is affected, not matmul or FFN.
      */
-    #pragma omp parallel for schedule(dynamic) private(h)
+    #pragma omp parallel for schedule(dynamic) private(h) num_threads(nt)
     for (h = 0; h < p->n_heads; h++) {
         int t, i;
 
@@ -89,3 +103,4 @@ void attention_openmp(RunState *s, const Config *p, int layer, int pos) {
         }
     }
 }
+
