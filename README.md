@@ -99,7 +99,7 @@ make benchmark_cpu
 ```bash
 # Run benchmark comparing all methods
 ./build/tinyllama_benchmark -m models/model.bin -t models/tokenizer.bin \
-    -p "Once upon a time" -n 128 -a benchmark
+    -p "Once upon a time" -n 32 -a benchmark
 
 # Run specific method
 ./build/tinyllama_serial -m models/model.bin -t models/tokenizer.bin \
@@ -107,7 +107,7 @@ make benchmark_cpu
 
 # Greedy decoding (temperature=0)
 ./build/tinyllama_openmp -m models/model.bin -t models/tokenizer.bin \
-    -p "The meaning of life is" -n 128 -a openmp -T 0.0
+    -p "The meaning of life is" -n 32 -a openmp -T 0.0
 ```
 
 ### Command Line Options
@@ -117,7 +117,7 @@ make benchmark_cpu
 | `-m <path>` | Path to model.bin | `models/model.bin` |
 | `-t <path>` | Path to tokenizer.bin | `models/tokenizer.bin` |
 | `-p <text>` | Input prompt | `"Once upon a time"` |
-| `-n <int>` | Max tokens to generate | 128 |
+| `-n <int>` | Max tokens to generate | 32 |
 | `-a <mode>` | `serial`, `openmp`, `cuda`, `benchmark` | `benchmark` |
 | `-T <float>` | Temperature (0.0 = greedy) | 1.0 |
 | `-P <float>` | Top-p nucleus sampling | 0.9 |

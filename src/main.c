@@ -194,7 +194,7 @@ static void print_usage(const char *prog) {
     printf("  -m <path>     Path to model.bin (default: models/model.bin)\n");
     printf("  -t <path>     Path to tokenizer.bin (default: models/tokenizer.bin)\n");
     printf("  -p <prompt>   Input prompt (default: \"Once upon a time\")\n");
-    printf("  -n <int>      Number of tokens to generate (default: 128)\n");
+    printf("  -n <int>      Number of tokens to generate (default: 32)\n");
     printf("  -a <mode>     Attention mode: serial, openmp, cuda, benchmark\n");
     printf("                (default: benchmark)\n");
     printf("  -T <float>    Temperature (default: 1.0, 0.0 = greedy)\n");
@@ -210,7 +210,7 @@ int main(int argc, char *argv[]) {
     const char *model_path = "models/model.bin";
     const char *tokenizer_path = "models/tokenizer.bin";
     const char *prompt = "Once upon a time";
-    int steps = 128;
+    int steps = 32;
     float temperature = 1.0f;
     float topp = 0.9f;
     unsigned long long rng_seed = 0;
