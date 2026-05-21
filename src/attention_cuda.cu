@@ -43,12 +43,6 @@ static float *d_value_cache = NULL; /* KV cache values: same size */
 static float *d_att = NULL;         /* attention scores: (n_heads * max_seq_len) */
 static float *d_output = NULL;      /* output: (dim,) */
 static int cuda_initialized = 0;
-static int stored_dim = 0;
-static int stored_kv_dim = 0;
-static int stored_n_heads = 0;
-static int stored_max_seq_len = 0;
-static int stored_n_layers = 0;
-static int stored_n_kv_heads = 0;
 
 /* ---- Kernel 1: Compute Attention Scores ---- */
 /*
@@ -186,15 +180,7 @@ __global__ void weighted_sum_kernel(
 extern "C" void attention_cuda_init(const Config *p) {
     if (cuda_initialized) return;
 
-    int head_dim = p->dim / p->n_heads;
     int kv_dim = (p->dim * p->n_kv_heads) / p->n_heads;
-
-    stored_dim = p->dim;
-    stored_kv_dim = kv_dim;
-    stored_n_heads = p->n_heads;
-    stored_n_kv_heads = p->n_kv_heads;
-    stored_max_seq_len = p->max_seq_len;
-    stored_n_layers = p->n_layers;
 
     size_t cache_size = (size_t)p->n_layers * p->max_seq_len * kv_dim * sizeof(float);
 
@@ -246,7 +232,6 @@ extern "C" void attention_cuda(RunState *s, const Config *p, int layer, int pos)
                           cudaMemcpyHostToDevice));
 
     /* Update KV cache on device for current position */
-    size_t cache_offset = (loff + pos * kv_dim) * sizeof(float);
     CUDA_CHECK(cudaMemcpy(d_key_cache + loff + pos * kv_dim,
                           s->key_cache + loff + pos * kv_dim,
                           kv_dim * sizeof(float),

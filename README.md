@@ -99,7 +99,7 @@ make benchmark_cpu
 ```bash
 # Run benchmark comparing all methods
 ./build/tinyllama_benchmark -m models/model.bin -t models/tokenizer.bin \
-    -p "Hello, how are you?" -n 32 -a benchmark
+    -p "Plannet earch is" -n 512 -a benchmark
 
 # Run specific method
 ./build/tinyllama_serial -m models/model.bin -t models/tokenizer.bin \
@@ -139,6 +139,23 @@ To isolate and prove the raw computational power of the attention algorithms, ru
 ./build/tinyllama_benchmark -a stress
 ```
 This micro-benchmark simulates a large context window (`pos = 2038`), isolates the attention function, and loops it 1000 times to demonstrate the true scalability of OpenMP and CUDA memory bandwidth.
+
+### Stress Test Expected Output
+```text
+╔══════════════════════════════════════════════════════╗
+║           ATTENTION STRESS TEST RESULTS              ║
+╠════════════════╦════════════════╦════════════════════╣
+║ Method         ║ Avg Time/Call  ║ Speedup            ║
+╠════════════════╬════════════════╬════════════════════╣
+║ Serial         ║     1.513 ms   ║      1.00x         ║
+║ OpenMP (1T)    ║     1.497 ms   ║      1.01x         ║
+║ OpenMP (2T)    ║     0.837 ms   ║      1.81x         ║
+║ OpenMP (4T)    ║     0.606 ms   ║      2.50x         ║
+║ OpenMP (8T)    ║     0.463 ms   ║      3.27x         ║
+║ OpenMP (12T)   ║     0.409 ms   ║      3.70x         ║
+║ CUDA           ║     0.113 ms   ║     13.37x         ║
+╚════════════════╩════════════════╩════════════════════╝
+```
 
 ## Attention Implementations
 
